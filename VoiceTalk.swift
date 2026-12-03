@@ -514,6 +514,7 @@ final class Core: ObservableObject {
         var winMax: Float = -160
         var runMax: Float = -160
         var silentWins = 0
+        var segMax: Float = -160
         while running && !Task.isCancelled {
             try await Task.sleep(nanoseconds: 100_000_000)
             try await ensureRecorder()
@@ -542,20 +543,22 @@ final class Core: ObservableObject {
             }
             if settle > 0 { settle -= 1; continue }
             let threshold = max(vadFloor + 8, -58)
-            if p > threshold {
+            if speaking && p > segMax { segMax = p }
+            let eff = speaking ? max(threshold, segMax - 26) : threshold
+            if p > eff {
                 aboveCount += 1
                 silentTicks = 0
-                if aboveCount >= 3 && !speaking { speaking = true; startT = max(0, t - 0.9) }
+                if aboveCount >= 3 && !speaking { speaking = true; segMax = p; startT = max(0, t - 0.9); postDiag("speech start p=" + String(Int(p)) + " thr=" + String(Int(threshold))) }
             } else {
                 aboveCount = 0
                 if speaking { silentTicks += 1 } else { vadFloor = vadFloor * 0.97 + p * 0.03 }
             }
             if speaking { speechTicks += 1 }
             if speaking && silentTicks >= 14 {
-                if speechTicks >= 8 { return try await cutClip(r, from: startT, to: t - 0.7) }
+                if speechTicks >= 8 { postDiag("segment end t=" + String(Int(t)) + " ticks=" + String(speechTicks)); return try await cutClip(r, from: startT, to: t - 0.7) }
                 speaking = false; aboveCount = 0; silentTicks = 0; speechTicks = 0
             }
-            if speaking && speechTicks > 600 { return try await cutClip(r, from: startT, to: t) }
+            if speaking && speechTicks > 250 { return try await cutClip(r, from: startT, to: t) }
             if !speaking && t > 900 { rotateRecorder() }
         }
         return nil
