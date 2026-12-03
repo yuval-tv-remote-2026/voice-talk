@@ -221,7 +221,7 @@ final class Core: ObservableObject {
     private let synth = AVSpeechSynthesizer()
     private var player: AVAudioPlayer?
     private var rec: AVAudioRecorder?
-    private var vadFloor: Float = -55
+    private var vadFloor: Float = -66
     private var diagCount = 0
     private var lastDiag = Date.distantPast
     private var keepAlive: AVAudioPlayer?
@@ -309,7 +309,7 @@ final class Core: ObservableObject {
     }
 
     func postDiag(_ m: String) {
-        guard diagCount < 40, Date().timeIntervalSince(lastDiag) > 2, !slack.channelId.isEmpty else { return }
+        guard diagCount < 80, Date().timeIntervalSince(lastDiag) > 2, !slack.channelId.isEmpty else { return }
         diagCount += 1
         lastDiag = Date()
         let bg = UIApplication.shared.applicationState == .background ? "bg" : "fg"
@@ -511,6 +511,9 @@ final class Core: ObservableObject {
         var startT = 0.0
         var tick = 0
         var settle = 6
+        var winMax: Float = -160
+        var runMax: Float = -160
+        var silentWins = 0
         while running && !Task.isCancelled {
             try await Task.sleep(nanoseconds: 100_000_000)
             try await ensureRecorder()
@@ -520,12 +523,25 @@ final class Core: ObservableObject {
                 speaking = false; aboveCount = 0; silentTicks = 0; speechTicks = 0; settle = 6
             }
             r.updateMeters()
-            let p = r.averagePower(forChannel: 0)
+            let avg = r.averagePower(forChannel: 0)
+            let p = max(avg, r.peakPower(forChannel: 0) - 6)
             let t = r.currentTime
             tick += 1
-            if tick % 5 == 0 { status = "מקשיב " + String(Int(p)) + "dB" }
+            if p > winMax { winMax = p }
+            if p > runMax { runMax = p }
+            if tick % 5 == 0 { status = "מקשיב " + String(Int(p)) + " מקס " + String(Int(runMax)) + " רצפה " + String(Int(vadFloor)) }
+            if tick % 30 == 0 {
+                if !speaking && winMax > vadFloor + 5 {
+                    postDiag("heard winMax=" + String(Int(winMax)) + " floor=" + String(Int(vadFloor)) + " thr=" + String(Int(max(vadFloor + 8, -58))) + " t=" + String(Int(t)))
+                }
+                if winMax < -100 {
+                    silentWins += 1
+                    if silentWins >= 2 { postDiag("silent mic, restarting recorder"); silentWins = 0; rotateRecorder() }
+                } else { silentWins = 0 }
+                winMax = -160
+            }
             if settle > 0 { settle -= 1; continue }
-            let threshold = max(vadFloor + 9, -47)
+            let threshold = max(vadFloor + 8, -58)
             if p > threshold {
                 aboveCount += 1
                 silentTicks = 0
