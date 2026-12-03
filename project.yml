@@ -1,0 +1,29 @@
+name: VoiceTalk
+options:
+  bundleIdPrefix: com.voicetalk
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  VoiceTalk:
+    type: application
+    platform: iOS
+    sources:
+      - VoiceTalk.swift
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Voice Talk
+        UIBackgroundModes:
+          - audio
+        NSMicrophoneUsageDescription: Voice conversation
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.voicetalk.app
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGNING_ALLOWED: "NO"
