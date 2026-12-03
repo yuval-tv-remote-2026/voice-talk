@@ -404,7 +404,7 @@ final class Core: ObservableObject {
                     let msg = "IPHONE-VOICE log: stage=" + stage + " " + bg + " err=" + ns.domain + "/" + String(ns.code) + " " + error.localizedDescription
                     _ = try? await slack.call("chat.postMessage", ["channel": slack.channelId, "text": msg])
                 }
-                if failures == 1 || failures % 5 == 0 { await say(stage == "record" ? "לא הבנתי" : "שגיאה") }
+                if stage == "record" { try? await Task.sleep(nanoseconds: 2_000_000_000) } else if failures == 1 || failures % 5 == 0 { await say("לא הבנתי") }
                 if !(await slack.valid()) {
                     let le = slack.lastError
                     let authBad = le.hasPrefix("auth:") && !le.contains("ratelimited")
@@ -525,7 +525,7 @@ final class Core: ObservableObject {
             tick += 1
             if tick % 5 == 0 { status = "מקשיב " + String(Int(p)) + "dB" }
             if settle > 0 { settle -= 1; continue }
-            let threshold = max(vadFloor + 12, -42)
+            let threshold = max(vadFloor + 9, -47)
             if p > threshold {
                 aboveCount += 1
                 silentTicks = 0
